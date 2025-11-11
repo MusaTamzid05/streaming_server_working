@@ -26,12 +26,17 @@ func (c *Client) Start() {
     }
 
     messageHandler := NewMessageHandler(c.Conn)
-    userInput := ""
+    userInputHandler := NewUserInputHandler()
 
     for {
         fmt.Print(">>> ")
-        fmt.Scanln(&userInput)
-        messageHandler.Send(Message{Name: "ClientMessage", Text: userInput})
+        input, err := userInputHandler.Read()
+
+        if err != nil {
+            log.Println(err)
+            continue
+        }
+        messageHandler.Send(Message{Name: "ClientMessage", Text: input})
     }
 
 }
