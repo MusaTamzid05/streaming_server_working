@@ -3,15 +3,30 @@ package main
 import (
     "streaming_server.com/streaming"
     "log"
+    "flag"
 )
 
 func main() {
-    server, err := streaming.NewServer(":8000")
+    mainServerAddr  := flag.Bool("master", false, "flag main server")
+    clientAddr := flag.Bool("client", false, "Simple client for testing")
 
-    if err != nil {
-        log.Println(err)
+    flag.Parse()
+    log.Println("Server ", * mainServerAddr)
+
+    if *mainServerAddr  {
+        server, err := streaming.NewServer(":8000")
+
+        if err != nil {
+            log.Println(err)
+        }
+
+        server.Start()
+
+    } else if *clientAddr  {
+        client := streaming.NewClient(":8000")
+        client.Start()
+
     }
 
-    server.Start()
 
 }

@@ -38,5 +38,12 @@ func (s *Server) Start() {
 
 func (s *Server) handleClient(conn net.Conn) { 
     defer conn.Close()
+    messageHandler := NewMessageHandler(conn)
+
+    for {
+        message := messageHandler.Receive()
+        log.Println("Message : ", message.Text)
+    }
 
 }
+
