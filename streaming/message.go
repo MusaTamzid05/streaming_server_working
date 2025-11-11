@@ -31,10 +31,10 @@ func NewMessageHandler(conn net.Conn) *MessageHandler {
 
 }
 
-func (m *MessageHandler) Receive() Message {
+func (m *MessageHandler) Receive() (Message, error){
     var message Message
-    m.messageDecoder.Decode(&message)
-    return  message
+    err := m.messageDecoder.Decode(&message)
+    return  message, err
 }
 
 

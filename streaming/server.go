@@ -41,7 +41,11 @@ func (s *Server) handleClient(conn net.Conn) {
     messageHandler := NewMessageHandler(conn)
 
     for {
-        message := messageHandler.Receive()
+        message, err := messageHandler.Receive()
+
+        if err != nil {
+            break
+        }
         log.Println("Message : ", message.Text)
     }
 
