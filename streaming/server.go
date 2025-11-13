@@ -42,7 +42,7 @@ func (s *Server) Start() {
 }
 
 func (s *Server) handleClient(conn net.Conn) { 
-    defer conn.Close()
+    defer s.handleConnectionClose(conn)
     messageHandler := NewMessageHandler(conn)
 
     for {
@@ -58,3 +58,8 @@ func (s *Server) handleClient(conn net.Conn) {
 
 }
 
+
+func (s *Server) handleConnectionClose(conn net.Conn) {
+    s.broadcaster.deleteClientChan <- conn
+    conn.Close()
+}

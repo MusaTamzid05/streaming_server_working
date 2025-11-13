@@ -53,7 +53,6 @@ func (c *Client) Listen() {
         if err != nil {
             continue
         }
-
         log.Println(message.Text)
     }
 
