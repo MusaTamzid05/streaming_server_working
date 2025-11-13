@@ -11,16 +11,22 @@ type StreamServer struct {
     Addr string
     Listener net.Listener
     broadcaster *Broadcaster
+    dataTransfarChan chan string
 }
 
-func NewStreamServer(addr string) (*StreamServer, error){
+func NewStreamServer(addr string, dataTransfarChan chan string) (*StreamServer, error){
     listener, err := net.Listen("tcp", addr)
 
     if err != nil {
         return nil, err
     }
 
-    server := StreamServer{Addr: addr, Listener: listener, broadcaster : NewBroadcaster()}
+    server := StreamServer{
+        Addr: addr,
+        Listener: listener,
+        broadcaster : NewBroadcaster(),
+        dataTransfarChan: dataTransfarChan,
+    }
     return &server, nil
 }
 
@@ -28,6 +34,7 @@ func NewStreamServer(addr string) (*StreamServer, error){
 func (s *StreamServer) Start() {
     log.Println("Master Server is running in ", s.Addr)
     go s.broadcaster.Start()
+    go s.ListenToRestServer()
 
     for {
         conn, err := s.Listener.Accept()
@@ -56,7 +63,6 @@ func (s *StreamServer) handleClient(conn net.Conn) {
         log.Println("Message : ", message.Text)
         go s.broadcaster.AddMessage(message)
     }
-
 }
 
 
@@ -66,16 +72,27 @@ func (s *StreamServer) handleConnectionClose(conn net.Conn) {
 }
 
 
+func(s *StreamServer) ListenToRestServer() {
+    for {
+        select {
+        case message := <- s.dataTransfarChan:
+            go s.broadcaster.AddMessage(Message{Name:"BroadcastMessage", Text: message})
+        }
+    }
+}
+
+
 type RestResponse struct {
     Status string `json:"status"`
 }
 
 type RestServer struct {
     Addr string
+    dataTransfarChan chan string
 }
 
-func NewRestServer(addr string) (*RestServer, error){
-    return &RestServer{Addr: addr}, nil
+func NewRestServer(addr string, dataTransfarChan chan string) (*RestServer, error){
+    return &RestServer{Addr: addr, dataTransfarChan: dataTransfarChan}, nil
 }
 
 func (r *RestServer) Start() {
@@ -100,7 +117,16 @@ func (r *RestServer) HandleRequest(w http.ResponseWriter, req *http.Request) {
         return
     }
 
-    log.Println(payload)
+    payloadString, err  := ConvertJsonToString(payload)
+
+    if err != nil {
+        http.Error(w, "Error converting json to string in rest server", http.StatusInternalServerError)
+        return
+    }
+
+    go r.SendToStreaminServer(payloadString)
+
+
 
 
     response := RestResponse {
@@ -116,22 +142,30 @@ func (r *RestServer) HandleRequest(w http.ResponseWriter, req *http.Request) {
 
 }
 
+func (r *RestServer) SendToStreaminServer(payload string) {
+    r.dataTransfarChan <- payload
+
+}
+
 type MasterServer struct {
     streamingServer *StreamServer
     restServer *RestServer
+    DataTransfarChan chan string
 }
 
 
 
 func NewMasterServer(restAddr, streamAddr string) (*MasterServer, error) {
-    streamingServer, err := NewStreamServer(streamAddr)
+    dataTransfarChan := make(chan string)
+
+    streamingServer, err := NewStreamServer(streamAddr, dataTransfarChan)
 
     if err != nil {
         log.Println("Streaming Server init error ")
         return nil, err
     }
 
-    restServer, err := NewRestServer(restAddr)
+    restServer, err := NewRestServer(restAddr, dataTransfarChan)
 
     if err != nil {
         log.Println("Rest Server init error ")
@@ -140,7 +174,9 @@ func NewMasterServer(restAddr, streamAddr string) (*MasterServer, error) {
 
     masterServer := &MasterServer{
         streamingServer: streamingServer,
-        restServer: restServer}
+        restServer: restServer,
+        DataTransfarChan: dataTransfarChan,
+    }
 
     return masterServer, nil
 }
