@@ -3,6 +3,8 @@ package streaming
 import (
     "os"
     "bufio"
+    "encoding/json"
+    "log"
 )
 
 
@@ -24,4 +26,26 @@ func (u *UserInputHandler) Read() (string, error){
     }
     return input, nil
 
+}
+
+func ConvertJsonToString(data interface{}) (string, error) {
+    jsonBytes, err := json.Marshal(data)
+
+    if err != nil {
+        log.Println("Error converting json to string")
+        return "", err
+    }
+    return string(jsonBytes), nil
+}
+
+func ConvertStringToJson(jsonString string) (interface{}, error) {
+    var jsonData interface{}
+    err := json.Unmarshal([]byte(jsonString), &jsonData)
+
+    if err != nil {
+        log.Println("Error converting string to json")
+        return nil, err
+    }
+
+    return jsonData, nil
 }
