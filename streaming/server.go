@@ -8,6 +8,7 @@ import (
 type Server struct {
     Addr string
     Listener net.Listener
+    broadcaster *Broadcaster
 }
 
 func NewServer(addr string) (*Server, error){
@@ -17,13 +18,15 @@ func NewServer(addr string) (*Server, error){
         return nil, err
     }
 
-    server := Server{Addr: addr, Listener: listener}
+    server := Server{Addr: addr, Listener: listener, broadcaster : NewBroadcaster()}
     return &server, nil
 }
 
 
 func (s *Server) Start() {
     log.Println("Server is running in ", s.Addr)
+    go s.broadcaster.Start()
+    log.Println("Main Server is running")
 
     for {
         conn, err := s.Listener.Accept()
@@ -32,6 +35,8 @@ func (s *Server) Start() {
             log.Println("Error listening client ", err)
             continue
         }
+
+        go s.broadcaster.AddConnection(conn)
         go s.handleClient(conn)
     }
 }
@@ -46,7 +51,9 @@ func (s *Server) handleClient(conn net.Conn) {
         if err != nil {
             break
         }
+
         log.Println("Message : ", message.Text)
+        go s.broadcaster.AddMessage(message)
     }
 
 }
