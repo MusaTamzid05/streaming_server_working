@@ -26,9 +26,8 @@ func NewStreamServer(addr string) (*StreamServer, error){
 
 
 func (s *StreamServer) Start() {
-    log.Println("Server is running in ", s.Addr)
+    log.Println("Master Server is running in ", s.Addr)
     go s.broadcaster.Start()
-    log.Println("Main Server is running")
 
     for {
         conn, err := s.Listener.Accept()
@@ -81,7 +80,7 @@ func NewRestServer(addr string) (*RestServer, error){
 
 func (r *RestServer) Start() {
     http.HandleFunc("/stream", r.HandleRequest)
-    log.Println("Server staring in ", r.Addr)
+    log.Println("Rest running in ", r.Addr)
     log.Fatal(http.ListenAndServe(r.Addr, nil))
 
 }
@@ -116,3 +115,40 @@ func (r *RestServer) HandleRequest(w http.ResponseWriter, req *http.Request) {
     }
 
 }
+
+type MasterServer struct {
+    streamingServer *StreamServer
+    restServer *RestServer
+}
+
+
+
+func NewMasterServer(restAddr, streamAddr string) (*MasterServer, error) {
+    streamingServer, err := NewStreamServer(streamAddr)
+
+    if err != nil {
+        log.Println("Streaming Server init error ")
+        return nil, err
+    }
+
+    restServer, err := NewRestServer(restAddr)
+
+    if err != nil {
+        log.Println("Rest Server init error ")
+        return nil, err
+    }
+
+    masterServer := &MasterServer{
+        streamingServer: streamingServer,
+        restServer: restServer}
+
+    return masterServer, nil
+}
+
+func (m *MasterServer) Start() {
+    go m.streamingServer.Start()
+    m.restServer.Start()
+}
+
+
+
