@@ -14,7 +14,7 @@ func main() {
     log.Println("Server ", * mainServerAddr)
 
     if *mainServerAddr  {
-        server, err := streaming.NewServer(":8000")
+        server, err := streaming.NewRestServer(":8000")
 
         if err != nil {
             log.Println(err)

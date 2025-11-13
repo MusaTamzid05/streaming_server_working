@@ -3,27 +3,29 @@ package streaming
 import (
     "net"
     "log"
+    "net/http"
+    "encoding/json"
 )
 
-type Server struct {
+type StreamServer struct {
     Addr string
     Listener net.Listener
     broadcaster *Broadcaster
 }
 
-func NewServer(addr string) (*Server, error){
+func NewStreamServer(addr string) (*StreamServer, error){
     listener, err := net.Listen("tcp", addr)
 
     if err != nil {
         return nil, err
     }
 
-    server := Server{Addr: addr, Listener: listener, broadcaster : NewBroadcaster()}
+    server := StreamServer{Addr: addr, Listener: listener, broadcaster : NewBroadcaster()}
     return &server, nil
 }
 
 
-func (s *Server) Start() {
+func (s *StreamServer) Start() {
     log.Println("Server is running in ", s.Addr)
     go s.broadcaster.Start()
     log.Println("Main Server is running")
@@ -41,7 +43,7 @@ func (s *Server) Start() {
     }
 }
 
-func (s *Server) handleClient(conn net.Conn) { 
+func (s *StreamServer) handleClient(conn net.Conn) { 
     defer s.handleConnectionClose(conn)
     messageHandler := NewMessageHandler(conn)
 
@@ -59,7 +61,58 @@ func (s *Server) handleClient(conn net.Conn) {
 }
 
 
-func (s *Server) handleConnectionClose(conn net.Conn) {
+func (s *StreamServer) handleConnectionClose(conn net.Conn) {
     s.broadcaster.deleteClientChan <- conn
     conn.Close()
+}
+
+
+type RestResponse struct {
+    Status string `json:"status"`
+}
+
+type RestServer struct {
+    Addr string
+}
+
+func NewRestServer(addr string) (*RestServer, error){
+    return &RestServer{Addr: addr}, nil
+}
+
+func (r *RestServer) Start() {
+    http.HandleFunc("/stream", r.HandleRequest)
+    log.Println("Server staring in ", r.Addr)
+    log.Fatal(http.ListenAndServe(r.Addr, nil))
+
+}
+
+func (r *RestServer) HandleRequest(w http.ResponseWriter, req *http.Request) {
+    if req.Method != http.MethodPost {
+        http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+        return
+    }
+
+    w.Header().Set("Content-Type", "application/json")
+    var payload map[string]interface{}
+    err := json.NewDecoder(req.Body).Decode(&payload)
+
+    if err != nil {
+        http.Error(w, "Failed to encode json payload", http.StatusInternalServerError)
+        return
+    }
+
+    log.Println(payload)
+
+
+    response := RestResponse {
+        Status: "success",
+    }
+
+    err = json.NewEncoder(w).Encode(response)
+
+    if err != nil {
+        http.Error(w, "Failed to encode json message", http.StatusInternalServerError)
+        return
+    }
+
 }
